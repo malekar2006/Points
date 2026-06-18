@@ -1,0 +1,262 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                String   @id @default(uuid())
+  email             String   @unique
+  phone             String?
+  passwordHash      String
+  role              String   @default("customer")
+  isActive          Boolean  @default(true)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  customer          Customer?
+  notifications     Notification[]
+  auditLogs         AuditLog[]
+}
+
+model Customer {
+  id                 String   @id @default(uuid())
+  userId             String   @unique
+  fullName           String
+  gender             String?
+  dateOfBirth        DateTime?
+  profileImage       String?
+  country            String?
+  city               String?
+  preferredStores    String[]
+  interests          String[]
+  totalSpend         Float    @default(0)
+  visitCount         Int      @default(0)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  user               User     @relation(fields: [userId], references: [id])
+  memberships        CustomerMembership[]
+  loyaltyAccount     LoyaltyAccount?
+  referralsGiven     Referral[] @relation("Referrer")
+  referralsReceived  Referral[] @relation("Referred")
+  payments           Payment[]
+  digitalCards       DigitalCard[]
+  notifications      Notification[]
+}
+
+model MembershipTier {
+  id               String   @id @default(uuid())
+  code             String   @unique
+  name             String
+  price            Float
+  durationDays     Int
+  benefitsCount    Int
+  discountRate     Float
+  cashbackRate     Float
+  monthlyCoupons   Int
+  monthlyGifts     Int
+  supportPriority  String
+  isCustomizable   Boolean @default(false)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  memberships      CustomerMembership[]
+}
+
+model CustomerMembership {
+  id               String   @id @default(uuid())
+  customerId       String
+  tierId           String
+  subscriptionType String
+  startDate        DateTime
+  endDate          DateTime
+  autoRenew        Boolean @default(true)
+  status           String   @default("active")
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  customer         Customer @relation(fields: [customerId], references: [id])
+  tier             MembershipTier @relation(fields: [tierId], references: [id])
+  subscriptions    Subscription[]
+  digitalCards     DigitalCard[]
+}
+
+model Subscription {
+  id               String   @id @default(uuid())
+  membershipId     String
+  frequency        String
+  renewalDate      DateTime?
+  cancelledAt      DateTime?
+  pausedUntil      DateTime?
+  refundStatus     String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  membership       CustomerMembership @relation(fields: [membershipId], references: [id])
+  payments         Payment[]
+}
+
+model LoyaltyAccount {
+  id               String   @id @default(uuid())
+  customerId       String   @unique
+  pointsBalance    Int      @default(0)
+  level            String   @default("starter")
+  expiryPolicy     String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  customer         Customer @relation(fields: [customerId], references: [id])
+  transactions     LoyaltyTransaction[]
+}
+
+model LoyaltyTransaction {
+  id               String   @id @default(uuid())
+  accountId        String
+  type             String
+  amount           Int
+  reference        String?
+  metadata         Json?
+  createdAt        DateTime @default(now())
+
+  account          LoyaltyAccount @relation(fields: [accountId], references: [id])
+}
+
+model Reward {
+  id               String   @id @default(uuid())
+  title            String
+  rewardType       String
+  value            Float?
+  status           String   @default("active")
+  validFrom        DateTime
+  validTo          DateTime
+  createdAt        DateTime @default(now())
+}
+
+model Coupon {
+  id               String   @id @default(uuid())
+  code             String   @unique
+  type             String
+  discountPercent  Float?
+  discountAmount   Float?
+  validFrom        DateTime
+  validTo          DateTime
+  usageLimit       Int?
+  usedCount        Int      @default(0)
+  isActive         Boolean  @default(true)
+  createdAt        DateTime @default(now())
+}
+
+model CashbackAccount {
+  id               String   @id @default(uuid())
+  customerId       String   @unique
+  balance          Float    @default(0)
+  minThreshold     Float?
+  maxThreshold     Float?
+  expiryDays       Int?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+}
+
+model CashbackTransaction {
+  id               String   @id @default(uuid())
+  accountId        String
+  amount           Float
+  type             String
+  status           String
+  createdAt        DateTime @default(now())
+}
+
+model Referral {
+  id               String   @id @default(uuid())
+  referrerId       String
+  referredId       String?
+  code             String   @unique
+  rewardAmount     Float
+  status           String   @default("pending")
+  createdAt        DateTime @default(now())
+
+  referrer         Customer @relation("Referrer", fields: [referrerId], references: [id])
+  referred         Customer? @relation("Referred", fields: [referredId], references: [id])
+}
+
+model Payment {
+  id               String   @id @default(uuid())
+  customerId       String
+  subscriptionId   String?
+  method           String
+  amount           Float
+  currency         String   @default("USD")
+  taxAmount        Float    @default(0)
+  status           String
+  invoiceNumber    String?
+  dueDate          DateTime?
+  createdAt        DateTime @default(now())
+
+  customer         Customer @relation(fields: [customerId], references: [id])
+  subscription     Subscription? @relation(fields: [subscriptionId], references: [id])
+}
+
+model DigitalCard {
+  id               String   @id @default(uuid())
+  membershipId     String
+  cardNumber       String   @unique
+  qrCode           String
+  barcode          String
+  expiresAt        DateTime
+  createdAt        DateTime @default(now())
+
+  membership       CustomerMembership @relation(fields: [membershipId], references: [id])
+  customer         Customer? @relation(fields: [id], references: [id])
+}
+
+model Notification {
+  id               String   @id @default(uuid())
+  userId           String
+  customerId       String?
+  channel          String
+  type             String
+  title            String
+  body             String
+  isRead           Boolean  @default(false)
+  sentAt           DateTime @default(now())
+
+  user             User     @relation(fields: [userId], references: [id])
+  customer         Customer? @relation(fields: [customerId], references: [id])
+}
+
+model Store {
+  id               String   @id @default(uuid())
+  name             String
+  location         String
+  isActive         Boolean  @default(true)
+  createdAt        DateTime @default(now())
+}
+
+model StoreVisit {
+  id               String   @id @default(uuid())
+  storeId          String
+  customerId       String
+  visitedAt        DateTime @default(now())
+}
+
+model AIInsight {
+  id               String   @id @default(uuid())
+  customerId       String?
+  insightType      String
+  score            Float
+  detail           Json
+  createdAt        DateTime @default(now())
+}
+
+model AuditLog {
+  id               String   @id @default(uuid())
+  userId           String
+  action           String
+  entity           String
+  metadata         Json?
+  createdAt        DateTime @default(now())
+
+  user             User     @relation(fields: [userId], references: [id])
+}

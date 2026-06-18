@@ -1,0 +1,16 @@
+FROM node:20-alpine AS builder
+WORKDIR /app
+COPY package*.json ./
+COPY frontend/package*.json ./frontend/
+RUN npm ci
+COPY frontend ./frontend
+RUN npm run build --workspace frontend
+
+FROM node:20-alpine
+WORKDIR /app
+COPY --from=builder /app/frontend/.next /app/.next
+COPY --from=builder /app/frontend/public /app/public
+COPY --from=builder /app/frontend/package.json /app/package.json
+RUN npm install --omit=dev
+EXPOSE 3000
+CMD ["npm", "run", "start", "--workspace", "frontend"]
